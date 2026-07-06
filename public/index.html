@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeepMind | Premium AI Document Classifier</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Background Glows -->
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-container">
+        <div class="logo-icon"></div>
+        <div class="logo-text">
+          <h1>DocuMind</h1>
+          <span>Smart Classifier Hub</span>
+        </div>
+      </div>
+      
+      <div class="system-status">
+        <div class="status-indicator online" id="db-status-dot"></div>
+        <span id="db-status-text">SQLite Database: Connected</span>
+      </div>
+    </header>
+
+    <!-- Stats Bar -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon docs-icon"></div>
+        <div class="stat-info">
+          <span class="stat-value" id="stat-total-docs">0</span>
+          <span class="stat-label">Training Docs</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon vocab-icon"></div>
+        <div class="stat-info">
+          <span class="stat-value" id="stat-vocab-size">0</span>
+          <span class="stat-label">Vocabulary Size</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon category-icon"></div>
+        <div class="stat-info">
+          <span class="stat-value" id="stat-categories">0</span>
+          <span class="stat-label">Active Categories</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace Grid -->
+    <main class="workspace-grid">
+      <!-- Left Panel: Input & Classification -->
+      <section class="workspace-card input-section">
+        <div class="card-header">
+          <h2>Analyze Document</h2>
+          <p>Paste text, upload a file, or select a pre-made sample</p>
+        </div>
+
+        <div class="presets-container">
+          <span class="preset-label">Quick Templates:</span>
+          <div class="presets-list">
+            <button class="preset-btn" data-type="tech">Tech Release</button>
+            <button class="preset-btn" data-type="finance">Market Report</button>
+            <button class="preset-btn" data-type="medical">Medical Study</button>
+            <button class="preset-btn" data-type="legal">NDA Draft</button>
+            <button class="preset-btn" data-type="sports">Match Report</button>
+          </div>
+        </div>
+
+        <div class="input-wrapper">
+          <textarea id="doc-text-input" placeholder="Type or paste your document content here (minimum 3 words)..."></textarea>
+          
+          <div class="file-drop-zone" id="drop-zone">
+            <input type="file" id="file-input" accept=".txt,.json,.csv" style="display: none;">
+            <div class="drop-zone-content">
+              <span class="upload-icon"></span>
+              <p>Drag & drop text file here or <span class="highlight-click" id="browse-btn">Browse</span></p>
+              <span class="file-hint">Supports .txt, .json, .csv</span>
+            </div>
+            <div class="selected-file-info" id="file-info" style="display: none;">
+              <span class="file-name" id="selected-file-name">filename.txt</span>
+              <button class="clear-file-btn" id="clear-file">×</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button id="classify-btn" class="primary-btn">
+            <span class="btn-text">Classify Document</span>
+            <span class="loader" id="classify-loader" style="display: none;"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Panel: Results & Analytics -->
+      <section class="workspace-card results-section">
+        <div class="card-header">
+          <h2>Classification Report</h2>
+          <p>Real-time machine learning predictions & metrics</p>
+        </div>
+
+        <div class="result-placeholder" id="result-placeholder">
+          <div class="placeholder-art"></div>
+          <p>Enter document content and click "Classify Document" to see statistics</p>
+        </div>
+
+        <div class="result-dashboard" id="result-dashboard" style="display: none;">
+          <!-- Top Prediction -->
+          <div class="prediction-hero">
+            <div class="hero-label">Predicted Category</div>
+            <div class="hero-value" id="pred-category">Technology</div>
+            <div class="hero-confidence">
+              <span>Confidence Level:</span>
+              <strong id="pred-confidence">98.4%</strong>
+            </div>
+          </div>
+
+          <!-- Probability Distribution Charts -->
+          <div class="chart-section">
+            <h3>Probability Distribution</h3>
+            <div class="bar-chart-container" id="bar-chart-container">
+              <!-- Dynamically populated bars -->
+            </div>
+          </div>
+
+          <!-- Highlighted Key Features -->
+          <div class="features-section">
+            <h3>Influential Keywords</h3>
+            <p class="features-desc">Words that drove the prediction for this category</p>
+            <div class="keyword-tags" id="keyword-tags-container">
+              <!-- Dynamically populated keywords -->
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Manager Section: Dataset & History Grid -->
+    <div class="manager-grid">
+      <!-- Dataset Editor -->
+      <section class="workspace-card manager-card">
+        <div class="card-header row-header">
+          <div>
+            <h2>Model Dataset Manager</h2>
+            <p>Add and view training documents stored in SQLite</p>
+          </div>
+          <button id="add-example-toggle" class="secondary-btn">+ Add Example</button>
+        </div>
+
+        <!-- Add training instance form -->
+        <form id="add-example-form" class="dataset-form" style="display: none;">
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="example-category">Target Category</label>
+              <select id="example-category" required>
+                <option value="Technology">Technology</option>
+                <option value="Finance">Finance</option>
+                <option value="Medical">Medical</option>
+                <option value="Legal">Legal</option>
+                <option value="Sports">Sports</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="example-text">Training Document Content</label>
+            <textarea id="example-text" placeholder="Write example sentence or text..." required></textarea>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="cancel-example-btn" class="text-btn">Cancel</button>
+            <button type="submit" class="primary-btn">Save to DB & Retrain</button>
+          </div>
+        </form>
+
+        <div class="table-container" id="dataset-table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Sample Content</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="dataset-tbody">
+              <!-- Loaded dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Classification History Logs -->
+      <section class="workspace-card manager-card">
+        <div class="card-header row-header">
+          <div>
+            <h2>Database Classification Logs</h2>
+            <p>Historic runs saved in classification_history table</p>
+          </div>
+          <button id="clear-history-btn" class="danger-btn">Clear Logs</button>
+        </div>
+
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Predicted</th>
+                <th>Confidence</th>
+                <th>Text Snippet</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <!-- Loaded dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
