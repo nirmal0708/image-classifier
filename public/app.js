@@ -1,24 +1,16 @@
 // API Base URL
 const API_URL = '';
 
-// Pre-defined templates for quick testing
-const templates = {
-  tech: `Silicon Valley startups are rapidly adopting serverless architectures and containerized deployments via Kubernetes. By moving computation workloads to edge servers, latency is minimized for international end-users. Cybersecurity specialists warn that these distributed networks require advanced end-to-end encryption protocols and zero-trust authentication models to prevent security breaches.`,
-  
-  finance: `Following the Federal Reserve's announcement regarding interest rate adjustments, global stock market indices witnessed high volatility. Major hedge funds rearranged their investment portfolios, shifting capital from high-yield tech equities into government bonds and defensive commodities like gold. Corporate earnings reports indicate lower profit margins due to rising supply chain inflation.`,
-  
-  medical: `A double-blind randomized clinical trial was conducted to evaluate the efficacy of the novel gene therapy for cardiovascular disease. Over six months, patients receiving the active therapeutic dosage showed a significant reduction in arterial plaque density compared to the placebo group. The primary side effects reported were minor fatigue and elevated blood pressure, which resolved within 48 hours.`,
-  
-  legal: `This Non-Disclosure Agreement (the "Agreement") is entered into by and between the disclosing party and the receiving party. The receiving party agrees to hold all proprietary trade secrets, technical source code, and market strategy documents in strict confidence. Any unauthorized replication, dissemination, or distribution of this intellectual property shall constitute a material breach of contract, subjecting the breaching party to immediate injunctive relief.`,
-  
-  sports: `In a thrilling championship final, the underdog team captured the league cup after scoring a decisive goal in the 88th minute. The head coach credited their success to an aggressive high-pressing tactical formation and rigorous physical training regimens during the mid-season break. The star striker, who secured the golden boot award, signed a multi-year contract renewal shortly after the trophy presentation.`
-};
-
 // DOM Elements
-const docTextInput = document.getElementById('doc-text-input');
-const classifyBtn = document.getElementById('classify-btn');
-const classifyLoader = document.getElementById('classify-loader');
-const presetBtns = document.querySelectorAll('.preset-btn');
+const apiSettingsBtn = document.getElementById('api-settings-btn');
+const apiModal = document.getElementById('api-modal');
+const closeModalBtn = document.getElementById('close-modal-btn');
+const geminiKeyInput = document.getElementById('gemini-key-input');
+const keyStatus = document.getElementById('key-status');
+const saveKeyBtn = document.getElementById('save-key-btn');
+const clearKeyBtn = document.getElementById('clear-key-btn');
+
+// File Upload
 const dropZone = document.getElementById('drop-zone');
 const fileInput = document.getElementById('file-input');
 const browseBtn = document.getElementById('browse-btn');
@@ -26,55 +18,66 @@ const fileInfo = document.getElementById('file-info');
 const selectedFileName = document.getElementById('selected-file-name');
 const clearFileBtn = document.getElementById('clear-file');
 
-// Results elements
-const resultPlaceholder = document.getElementById('result-placeholder');
-const resultDashboard = document.getElementById('result-dashboard');
-const predCategory = document.getElementById('pred-category');
-const predConfidence = document.getElementById('pred-confidence');
-const barChartContainer = document.getElementById('bar-chart-container');
-const keywordTagsContainer = document.getElementById('keyword-tags-container');
+// Quick Paste
+const togglePasteBtn = document.getElementById('toggle-paste-btn');
+const pasteFormContainer = document.getElementById('paste-form-container');
+const pasteTitle = document.getElementById('paste-title');
+const pasteContent = document.getElementById('paste-content');
+const cancelPasteBtn = document.getElementById('cancel-paste-btn');
+const submitPasteBtn = document.getElementById('submit-paste-btn');
 
-// Stats elements
-const statTotalDocs = document.getElementById('stat-total-docs');
-const statVocabSize = document.getElementById('stat-vocab-size');
-const statCategories = document.getElementById('stat-categories');
-const dbStatusDot = document.getElementById('db-status-dot');
-const dbStatusText = document.getElementById('db-status-text');
+// Documents List
+const documentsListContainer = document.getElementById('documents-list-container');
+const docCountBadge = document.getElementById('doc-count-badge');
 
-// Dataset form elements
-const addExampleToggle = document.getElementById('add-example-toggle');
-const addExampleForm = document.getElementById('add-example-form');
-const cancelExampleBtn = document.getElementById('cancel-example-btn');
-const datasetTbody = document.getElementById('dataset-tbody');
+// Chat
+const systemStatusIndicator = document.getElementById('system-status-indicator');
+const chatMessagesContainer = document.getElementById('chat-messages-container');
+const chatInputTextarea = document.getElementById('chat-input-textarea');
+const sendChatBtn = document.getElementById('send-chat-btn');
+const chatLoader = document.getElementById('chat-loader');
+const clearChatBtn = document.getElementById('clear-chat-btn');
 
-// History logs
-const historyTbody = document.getElementById('history-tbody');
-const clearHistoryBtn = document.getElementById('clear-history-btn');
+// State Variables
+let geminiApiKey = localStorage.getItem('gemini_api_key') || '';
 
 // Initial Load
 document.addEventListener('DOMContentLoaded', () => {
-  fetchStats();
-  fetchDataset();
-  fetchHistory();
+  initApiSettings();
+  fetchDocuments();
+  fetchChatHistory();
   setupEventListeners();
 });
 
-// Event Listeners setup
+// Setup Events
 function setupEventListeners() {
-  // Preset buttons
-  presetBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const type = btn.getAttribute('data-type');
-      docTextInput.value = templates[type];
-      // clear any loaded file info
-      clearFile();
-    });
+  // Modal Event Listeners
+  apiSettingsBtn.addEventListener('click', () => {
+    geminiKeyInput.value = geminiApiKey;
+    updateKeyStatusDisplay();
+    apiModal.style.display = 'flex';
   });
 
-  // Classify Button
-  classifyBtn.addEventListener('click', classifyDocument);
+  closeModalBtn.addEventListener('click', () => {
+    apiModal.style.display = 'none';
+  });
 
-  // File Upload Handlers
+  saveKeyBtn.addEventListener('click', () => {
+    geminiApiKey = geminiKeyInput.value.trim();
+    localStorage.setItem('gemini_api_key', geminiApiKey);
+    apiModal.style.display = 'none';
+    updateSystemStatus();
+  });
+
+  clearKeyBtn.addEventListener('click', () => {
+    geminiApiKey = '';
+    localStorage.removeItem('gemini_api_key');
+    geminiKeyInput.value = '';
+    updateKeyStatusDisplay();
+    updateSystemStatus();
+  });
+
+  // File Drag & Drop Event Listeners
   browseBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     fileInput.click();
@@ -106,75 +109,101 @@ function setupEventListeners() {
 
   clearFileBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    clearFile();
+    clearFileInput();
   });
 
-  // Form toggle
-  addExampleToggle.addEventListener('click', () => {
-    const isHidden = addExampleForm.style.display === 'none';
-    addExampleForm.style.display = isHidden ? 'flex' : 'none';
-    addExampleToggle.innerText = isHidden ? 'Cancel' : '+ Add Example';
+  // Quick Paste Form Event Listeners
+  togglePasteBtn.addEventListener('click', () => {
+    pasteFormContainer.style.display = 'flex';
+    togglePasteBtn.style.display = 'none';
   });
 
-  cancelExampleBtn.addEventListener('click', () => {
-    addExampleForm.style.display = 'none';
-    addExampleToggle.innerText = '+ Add Example';
-    addExampleForm.reset();
+  cancelPasteBtn.addEventListener('click', () => {
+    resetPasteForm();
   });
 
-  addExampleForm.addEventListener('submit', addExampleSubmit);
+  submitPasteBtn.addEventListener('click', handleQuickPasteSubmit);
 
-  // Clear History
-  clearHistoryBtn.addEventListener('click', clearHistory);
+  // Chat Send Event Listeners
+  sendChatBtn.addEventListener('click', handleSendChat);
+  chatInputTextarea.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendChat();
+    }
+  });
+
+  clearChatBtn.addEventListener('click', handleClearChatHistory);
 }
 
-// Fetch & Update stats
-async function fetchStats() {
-  try {
-    const res = await fetch(`${API_URL}/api/stats`);
-    const data = await res.json();
-    if (data.success) {
-      statTotalDocs.innerText = data.stats.totalDocuments;
-      statVocabSize.innerText = data.stats.vocabularySize;
-      const categoryCount = Object.keys(data.stats.categories).length;
-      statCategories.innerText = categoryCount;
-      
-      updateStatus(true);
-    }
-  } catch (error) {
-    console.error('Error fetching stats:', error);
-    updateStatus(false);
+// Initialize and set API display status
+function initApiSettings() {
+  updateSystemStatus();
+}
+
+function updateSystemStatus() {
+  if (geminiApiKey) {
+    systemStatusIndicator.innerText = 'Ready • Online Gemini Enabled';
+    systemStatusIndicator.style.color = 'var(--color-success)';
+  } else {
+    systemStatusIndicator.innerText = 'Ready • Offline Sandbox Mode';
+    systemStatusIndicator.style.color = 'var(--text-muted)';
   }
 }
 
-// Fetch & Update dataset table
-async function fetchDataset() {
-  try {
-    const res = await fetch(`${API_URL}/api/dataset`);
-    const data = await res.json();
-    if (data.success) {
-      renderDataset(data.data);
-    }
-  } catch (error) {
-    console.error('Error fetching dataset:', error);
+function updateKeyStatusDisplay() {
+  const dot = keyStatus.querySelector('.status-dot');
+  const label = keyStatus.querySelector('.status-label');
+  if (geminiKeyInput.value.trim() !== '') {
+    dot.className = 'status-dot online';
+    label.innerText = 'Gemini Key Configured';
+  } else {
+    dot.className = 'status-dot offline';
+    label.innerText = 'No Key Set (Using Local Mock Model)';
   }
 }
 
-// Fetch & Update History logs table
-async function fetchHistory() {
+// Fetch documents from server
+async function fetchDocuments() {
   try {
-    const res = await fetch(`${API_URL}/api/history`);
-    const data = await res.json();
+    const response = await fetch(`${API_URL}/api/documents`);
+    const data = await response.json();
     if (data.success) {
-      renderHistory(data.history);
+      renderDocumentsList(data.documents);
     }
   } catch (error) {
-    console.error('Error fetching history:', error);
+    console.error('Error fetching documents:', error);
   }
 }
 
-// Handle file loading
-function handleFileSelect() {
+// Render uploaded document elements in the sidebar list
+function renderDocumentsList(documents) {
+  documentsListContainer.innerHTML = '';
+  docCountBadge.innerText = `${documents.length} Docs`;
+  
+  if (documents.length === 0) {
+    documentsListContainer.innerHTML = `<div class="placeholder-text">No documents uploaded yet.</div>`;
+    return;
+  }
+
+  documents.forEach(doc => {
+    const item = document.createElement('div');
+    item.className = 'doc-item';
+    item.innerHTML = `
+      <div class="doc-info">
+        <span class="doc-title" title="${escapeHtml(doc.title)}">${escapeHtml(doc.title)}</span>
+        <span class="doc-snippet" title="${escapeHtml(doc.content)}">${escapeHtml(doc.content)}</span>
+      </div>
+      <button class="delete-doc-btn" data-id="${doc.id}">🗑</button>
+    `;
+    
+    item.querySelector('.delete-doc-btn').addEventListener('click', () => handleDeleteDocument(doc.id));
+    documentsListContainer.appendChild(item);
+  });
+}
+
+// Handle file loading and posting to server
+async function handleFileSelect() {
   const file = fileInput.files[0];
   if (!file) return;
 
@@ -183,258 +212,237 @@ function handleFileSelect() {
   document.querySelector('.drop-zone-content').style.display = 'none';
 
   const reader = new FileReader();
-  reader.onload = function(e) {
-    docTextInput.value = e.target.result;
+  reader.onload = async function(e) {
+    const textContent = e.target.result;
+    await uploadDocument(file.name.replace(/\.[^/.]+$/, ""), textContent);
+    clearFileInput();
   };
   reader.readAsText(file);
 }
 
-// Clear File Input
-function clearFile() {
+function clearFileInput() {
   fileInput.value = '';
   fileInfo.style.display = 'none';
   document.querySelector('.drop-zone-content').style.display = 'block';
 }
 
-// Classify Document
-async function classifyDocument() {
-  const text = docTextInput.value.trim();
-  if (text.length < 15) {
-    alert('Please enter at least 15 characters of text to classify.');
+// Add custom paste document
+async function handleQuickPasteSubmit() {
+  const title = pasteTitle.value.trim();
+  const content = pasteContent.value.trim();
+
+  if (!title || !content) {
+    alert('Please provide both a title and text content.');
     return;
   }
 
-  // Visual loading state
-  classifyBtn.disabled = true;
-  classifyLoader.style.display = 'inline-block';
+  await uploadDocument(title, content);
+  resetPasteForm();
+}
 
+function resetPasteForm() {
+  pasteTitle.value = '';
+  pasteContent.value = '';
+  pasteFormContainer.style.display = 'none';
+  togglePasteBtn.style.display = 'block';
+}
+
+// API Post upload document
+async function uploadDocument(title, content) {
   try {
-    const res = await fetch(`${API_URL}/api/classify`, {
+    const response = await fetch(`${API_URL}/api/documents`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ text })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, content })
     });
-    
-    const data = await res.json();
+    const data = await response.json();
     if (data.success) {
-      displayResults(data.result);
-      fetchStats();
-      fetchHistory();
+      await fetchDocuments();
     } else {
-      alert('Error during classification: ' + data.error);
+      alert('Error uploading document: ' + data.error);
     }
   } catch (error) {
-    console.error('Error classifying:', error);
-    alert('Unable to connect to the classification server.');
-  } finally {
-    classifyBtn.disabled = false;
-    classifyLoader.style.display = 'none';
+    console.error('Error posting document:', error);
   }
 }
 
-// Display classification predictions
-function displayResults(result) {
-  resultPlaceholder.style.display = 'none';
-  resultDashboard.style.display = 'flex';
-
-  predCategory.innerText = result.prediction;
-  predConfidence.innerText = (result.confidence * 100).toFixed(1) + '%';
-
-  // Category Accent Colors mapping
-  const categoryColors = {
-    'Technology': 'var(--color-tech)',
-    'Finance': 'var(--color-finance)',
-    'Medical': 'var(--color-medical)',
-    'Legal': 'var(--color-legal)',
-    'Sports': 'var(--color-sports)'
-  };
-  const activeColor = categoryColors[result.prediction] || 'var(--primary)';
-  predCategory.style.backgroundImage = `linear-gradient(135deg, ${activeColor} 0%, #fff 100%)`;
-
-  // Draw chart bars
-  barChartContainer.innerHTML = '';
-  const sortedScores = Object.entries(result.scores).sort((a, b) => b[1] - a[1]);
-  
-  sortedScores.forEach(([catName, score]) => {
-    const barRow = document.createElement('div');
-    barRow.className = 'chart-bar-row';
-    
-    const accent = categoryColors[catName] || 'var(--primary)';
-    const percentage = (score * 100).toFixed(1);
-    
-    barRow.innerHTML = `
-      <div class="bar-label-row">
-        <span>${catName}</span>
-        <strong>${percentage}%</strong>
-      </div>
-      <div class="bar-track">
-        <div class="bar-fill" style="width: 0%; background: ${accent};"></div>
-      </div>
-    `;
-    
-    barChartContainer.appendChild(barRow);
-    
-    // Trigger animation frame for transition
-    setTimeout(() => {
-      barRow.querySelector('.bar-fill').style.width = `${percentage}%`;
-    }, 50);
-  });
-
-  // Render highlighted keywords
-  keywordTagsContainer.innerHTML = '';
-  if (result.highlights.length === 0) {
-    keywordTagsContainer.innerHTML = `<span class="features-desc" style="font-style: italic;">No key feature terms extracted.</span>`;
-  } else {
-    result.highlights.forEach(hl => {
-      const tag = document.createElement('span');
-      tag.className = 'keyword-tag';
-      tag.innerHTML = `
-        <span>${hl.word}</span>
-        <span class="keyword-tag-weight">${hl.score.toFixed(1)}</span>
-      `;
-      keywordTagsContainer.appendChild(tag);
-    });
-  }
-}
-
-// Add Custom Training Example Form Submit
-async function addExampleSubmit(e) {
-  e.preventDefault();
-  const category = document.getElementById('example-category').value;
-  const text = document.getElementById('example-text').value.trim();
-
-  if (text.length < 10) {
-    alert('Please enter a longer example (at least 10 characters).');
+// Delete document
+async function handleDeleteDocument(id) {
+  if (!confirm('Are you sure you want to delete this document? The chatbot will no longer use it as context.')) {
     return;
   }
-
   try {
-    const res = await fetch(`${API_URL}/api/dataset`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ category, text })
-    });
-    
-    const data = await res.json();
-    if (data.success) {
-      addExampleForm.reset();
-      addExampleForm.style.display = 'none';
-      addExampleToggle.innerText = '+ Add Example';
-      
-      // Update data and stats
-      fetchStats();
-      fetchDataset();
-      alert('Example added! Classifier model has been retrained.');
-    } else {
-      alert('Error adding item: ' + data.error);
-    }
-  } catch (error) {
-    console.error('Error adding dataset item:', error);
-  }
-}
-
-// Delete Training Item
-async function deleteDatasetItem(id) {
-  if (!confirm('Are you sure you want to delete this training document? The model will automatically retrain.')) {
-    return;
-  }
-
-  try {
-    const res = await fetch(`${API_URL}/api/dataset/${id}`, {
+    const response = await fetch(`${API_URL}/api/documents/${id}`, {
       method: 'DELETE'
     });
-    const data = await res.json();
+    const data = await response.json();
     if (data.success) {
-      fetchStats();
-      fetchDataset();
+      await fetchDocuments();
     } else {
-      alert('Error deleting item: ' + data.error);
+      alert('Error deleting document: ' + data.error);
     }
   } catch (error) {
-    console.error('Error deleting dataset item:', error);
+    console.error('Error deleting document:', error);
   }
 }
 
-// Clear History
-async function clearHistory() {
-  if (!confirm('Are you sure you want to purge classification logs from the SQLite history table?')) {
-    return;
+// Fetch chat message history from DB
+async function fetchChatHistory() {
+  try {
+    const response = await fetch(`${API_URL}/api/chat/history`);
+    const data = await response.json();
+    if (data.success && data.history.length > 0) {
+      // Clear initial welcome message if history exists
+      chatMessagesContainer.innerHTML = '';
+      data.history.forEach(msg => {
+        appendMessage(msg.role, msg.content, msg.retrieved_sources);
+      });
+      scrollChatToBottom();
+    }
+  } catch (error) {
+    console.error('Error fetching chat history:', error);
   }
+}
+
+// Send chat query to server
+async function handleSendChat() {
+  const message = chatInputTextarea.value.trim();
+  if (!message) return;
+
+  chatInputTextarea.value = '';
+  
+  // Render user query immediately
+  appendMessage('user', message);
+  scrollChatToBottom();
+
+  // Block UI
+  sendChatBtn.disabled = true;
+  chatLoader.style.display = 'inline-block';
+  chatInputTextarea.disabled = true;
 
   try {
-    const res = await fetch(`${API_URL}/api/history/clear`, {
-      method: 'POST'
+    const response = await fetch(`${API_URL}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message,
+        apiKey: geminiApiKey
+      })
     });
-    const data = await res.json();
+    const data = await response.json();
     if (data.success) {
-      fetchHistory();
+      appendMessage('assistant', data.response, data.sources);
+      scrollChatToBottom();
+    } else {
+      appendMessage('assistant', `⚠️ Failed to fetch response: ${data.error}`);
     }
   } catch (error) {
-    console.error('Error clearing history:', error);
+    appendMessage('assistant', '⚠️ Unable to connect to the backend server. Please verify the backend logs.');
+  } finally {
+    sendChatBtn.disabled = false;
+    chatLoader.style.display = 'none';
+    chatInputTextarea.disabled = false;
+    chatInputTextarea.focus();
   }
 }
 
-// Render Dataset Table rows
-function renderDataset(dataList) {
-  datasetTbody.innerHTML = '';
-  if (dataList.length === 0) {
-    datasetTbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">No documents in dataset.</td></tr>`;
-    return;
+// Clear chat history
+async function handleClearChatHistory() {
+  if (!confirm('Purge all message logs from the local database?')) return;
+  try {
+    const response = await fetch(`${API_URL}/api/chat/clear`, {
+      method: 'POST'
+    });
+    const data = await response.json();
+    if (data.success) {
+      chatMessagesContainer.innerHTML = `
+        <div class="message assistant">
+          <div class="message-avatar">🤖</div>
+          <div class="message-content">
+            <p>Chat logs purged successfully. Ask me any question to start a new thread!</p>
+          </div>
+        </div>
+      `;
+    }
+  } catch (error) {
+    console.error('Error purging chat:', error);
   }
+}
 
-  dataList.forEach(item => {
-    const tr = document.createElement('tr');
-    const tagClass = `tag-${item.category.toLowerCase()}`;
-    
-    tr.innerHTML = `
-      <td><span class="tag ${tagClass}">${item.category}</span></td>
-      <td><div class="text-snippet" title="${item.text.replace(/"/g, '&quot;')}">${item.text}</div></td>
-      <td>
-        <button class="action-icon-btn delete-item-btn" data-id="${item.id}">🗑</button>
-      </td>
+// Append message block to thread
+function appendMessage(role, content, sources = null) {
+  const msgDiv = document.createElement('div');
+  msgDiv.className = `message ${role}`;
+  
+  const avatar = role === 'assistant' ? '🤖' : '👤';
+  
+  // Simple paragraph formatter
+  let formattedContent = content
+    .split('\n\n')
+    .map(para => `<p>${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
+    .join('');
+
+  // Bold markdown support
+  formattedContent = formattedContent.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+  let sourcesHtml = '';
+  if (role === 'assistant' && sources && sources.length > 0) {
+    const uniqueId = `toggle-${Math.random().toString(36).substr(2, 9)}`;
+    sourcesHtml = `
+      <div class="message-sources">
+        <button class="sources-toggle" onclick="toggleSourcesVisibility('${uniqueId}')">
+          Retrieved Sources (${sources.length})
+        </button>
+        <div class="sources-list" id="${uniqueId}" style="display: none;">
+          ${sources.map(src => `
+            <div class="source-cite-card">
+              <div class="cite-header">
+                <span>📄 ${escapeHtml(src.title)}</span>
+                <span>Match score: ${(src.score * 100).toFixed(0)}%</span>
+              </div>
+              <div class="cite-text">"${escapeHtml(src.content)}"</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
     `;
-    
-    tr.querySelector('.delete-item-btn').addEventListener('click', () => deleteDatasetItem(item.id));
-    datasetTbody.appendChild(tr);
-  });
-}
-
-// Render History Table rows
-function renderHistory(historyList) {
-  historyTbody.innerHTML = '';
-  if (historyList.length === 0) {
-    historyTbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No history logs yet.</td></tr>`;
-    return;
   }
 
-  historyList.forEach(item => {
-    const tr = document.createElement('tr');
-    const time = new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    const tagClass = `tag-${item.predicted_category.toLowerCase()}`;
-    const percentage = (item.confidence * 100).toFixed(0) + '%';
-    
-    tr.innerHTML = `
-      <td style="color: var(--text-muted);">${time}</td>
-      <td><span class="tag ${tagClass}">${item.predicted_category}</span></td>
-      <td style="font-weight: 500;">${percentage}</td>
-      <td><div class="text-snippet" title="${item.text.replace(/"/g, '&quot;')}">${item.text}</div></td>
-    `;
-    
-    historyTbody.appendChild(tr);
-  });
+  msgDiv.innerHTML = `
+    <div class="message-avatar">${avatar}</div>
+    <div class="message-content">
+      ${formattedContent}
+      ${sourcesHtml}
+    </div>
+  `;
+
+  chatMessagesContainer.appendChild(msgDiv);
 }
 
-// Update DB connection status in UI
-function updateStatus(isOnline) {
-  if (isOnline) {
-    dbStatusDot.className = 'status-indicator online';
-    dbStatusText.innerText = 'SQLite Database: Connected';
+// Toggle helper for citations list (exposed globally)
+window.toggleSourcesVisibility = function(elementId) {
+  const listEl = document.getElementById(elementId);
+  const toggleBtn = listEl.previousElementSibling;
+  
+  if (listEl.style.display === 'none') {
+    listEl.style.display = 'flex';
+    toggleBtn.classList.add('active');
   } else {
-    dbStatusDot.className = 'status-indicator offline';
-    dbStatusText.innerText = 'SQLite Database: Offline';
+    listEl.style.display = 'none';
+    toggleBtn.classList.remove('active');
   }
+};
+
+function scrollChatToBottom() {
+  chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
+}
+
+function escapeHtml(text) {
+  if (!text) return '';
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DeepMind | Premium AI Document Classifier</title>
+  <title>DocuMind | Premium RAG Chatbot</title>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,69 +22,34 @@
         <div class="logo-icon"></div>
         <div class="logo-text">
           <h1>DocuMind</h1>
-          <span>Smart Classifier Hub</span>
+          <span>Retrieval-Augmented AI Chatbot</span>
         </div>
       </div>
       
-      <div class="system-status">
-        <div class="status-indicator online" id="db-status-dot"></div>
-        <span id="db-status-text">SQLite Database: Connected</span>
+      <div class="header-actions">
+        <button id="api-settings-btn" class="settings-btn">
+          <span class="settings-icon">⚙️</span>
+          <span>API Key Settings</span>
+        </button>
       </div>
     </header>
 
-    <!-- Stats Bar -->
-    <section class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-icon docs-icon"></div>
-        <div class="stat-info">
-          <span class="stat-value" id="stat-total-docs">0</span>
-          <span class="stat-label">Training Docs</span>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon vocab-icon"></div>
-        <div class="stat-info">
-          <span class="stat-value" id="stat-vocab-size">0</span>
-          <span class="stat-label">Vocabulary Size</span>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon category-icon"></div>
-        <div class="stat-info">
-          <span class="stat-value" id="stat-categories">0</span>
-          <span class="stat-label">Active Categories</span>
-        </div>
-      </div>
-    </section>
-
     <!-- Main Workspace Grid -->
     <main class="workspace-grid">
-      <!-- Left Panel: Input & Classification -->
-      <section class="workspace-card input-section">
-        <div class="card-header">
-          <h2>Analyze Document</h2>
-          <p>Paste text, upload a file, or select a pre-made sample</p>
-        </div>
-
-        <div class="presets-container">
-          <span class="preset-label">Quick Templates:</span>
-          <div class="presets-list">
-            <button class="preset-btn" data-type="tech">Tech Release</button>
-            <button class="preset-btn" data-type="finance">Market Report</button>
-            <button class="preset-btn" data-type="medical">Medical Study</button>
-            <button class="preset-btn" data-type="legal">NDA Draft</button>
-            <button class="preset-btn" data-type="sports">Match Report</button>
+      <!-- Left Panel: Knowledge Base Management -->
+      <section class="workspace-sidebar">
+        <!-- Knowledge Uploader -->
+        <div class="sidebar-card">
+          <div class="card-header">
+            <h2>Knowledge Base</h2>
+            <p>Upload files to feed context to your chatbot</p>
           </div>
-        </div>
-
-        <div class="input-wrapper">
-          <textarea id="doc-text-input" placeholder="Type or paste your document content here (minimum 3 words)..."></textarea>
           
           <div class="file-drop-zone" id="drop-zone">
             <input type="file" id="file-input" accept=".txt,.json,.csv" style="display: none;">
             <div class="drop-zone-content">
-              <span class="upload-icon"></span>
-              <p>Drag & drop text file here or <span class="highlight-click" id="browse-btn">Browse</span></p>
+              <span class="upload-icon">📁</span>
+              <p>Drag & drop file here or <span class="highlight-click" id="browse-btn">Browse</span></p>
               <span class="file-hint">Supports .txt, .json, .csv</span>
             </div>
             <div class="selected-file-info" id="file-info" style="display: none;">
@@ -92,137 +57,94 @@
               <button class="clear-file-btn" id="clear-file">×</button>
             </div>
           </div>
+
+          <!-- Quick Paste Section -->
+          <div class="quick-paste-box">
+            <button id="toggle-paste-btn" class="text-link-btn">or paste text instead...</button>
+            <div id="paste-form-container" class="paste-form" style="display: none;">
+              <input type="text" id="paste-title" placeholder="Document Title (e.g. My Notes)" required>
+              <textarea id="paste-content" placeholder="Paste document details..." rows="3" required></textarea>
+              <div class="paste-actions">
+                <button type="button" id="cancel-paste-btn" class="text-btn">Cancel</button>
+                <button type="button" id="submit-paste-btn" class="primary-btn-sm">Add Doc</button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="action-bar">
-          <button id="classify-btn" class="primary-btn">
-            <span class="btn-text">Classify Document</span>
-            <span class="loader" id="classify-loader" style="display: none;"></span>
+        <!-- Indexed Documents List -->
+        <div class="sidebar-card scroll-card">
+          <div class="card-header-row">
+            <h3>Uploaded Contexts</h3>
+            <span class="badge" id="doc-count-badge">0 Docs</span>
+          </div>
+          <div class="documents-list" id="documents-list-container">
+            <!-- Dynamically populated documents list -->
+            <div class="placeholder-text">No documents uploaded yet.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Chat Interface -->
+      <section class="workspace-main">
+        <div class="chat-header">
+          <div class="chat-bot-info">
+            <div class="bot-avatar">🤖</div>
+            <div>
+              <h3>RAG Assistant</h3>
+              <p id="system-status-indicator">Ready • Offline Sandbox Mode</p>
+            </div>
+          </div>
+          <button id="clear-chat-btn" class="danger-btn-sm">Purge Chat Logs</button>
+        </div>
+
+        <!-- Chat messages view -->
+        <div class="chat-messages-container" id="chat-messages-container">
+          <!-- Initial welcome message -->
+          <div class="message assistant">
+            <div class="message-avatar">🤖</div>
+            <div class="message-content">
+              <p>Hi! I am your Retrieval-Augmented AI assistant. Ask me questions, and I will search the knowledge base on the left to find relevant facts and generate context-accurate responses.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat Input Form -->
+        <div class="chat-input-bar">
+          <textarea id="chat-input-textarea" placeholder="Ask a question about your uploaded documents..." rows="1"></textarea>
+          <button id="send-chat-btn" class="primary-btn font-outfit">
+            <span class="btn-text">Send Query</span>
+            <span class="loader" id="chat-loader" style="display: none;"></span>
           </button>
         </div>
       </section>
-
-      <!-- Right Panel: Results & Analytics -->
-      <section class="workspace-card results-section">
-        <div class="card-header">
-          <h2>Classification Report</h2>
-          <p>Real-time machine learning predictions & metrics</p>
-        </div>
-
-        <div class="result-placeholder" id="result-placeholder">
-          <div class="placeholder-art"></div>
-          <p>Enter document content and click "Classify Document" to see statistics</p>
-        </div>
-
-        <div class="result-dashboard" id="result-dashboard" style="display: none;">
-          <!-- Top Prediction -->
-          <div class="prediction-hero">
-            <div class="hero-label">Predicted Category</div>
-            <div class="hero-value" id="pred-category">Technology</div>
-            <div class="hero-confidence">
-              <span>Confidence Level:</span>
-              <strong id="pred-confidence">98.4%</strong>
-            </div>
-          </div>
-
-          <!-- Probability Distribution Charts -->
-          <div class="chart-section">
-            <h3>Probability Distribution</h3>
-            <div class="bar-chart-container" id="bar-chart-container">
-              <!-- Dynamically populated bars -->
-            </div>
-          </div>
-
-          <!-- Highlighted Key Features -->
-          <div class="features-section">
-            <h3>Influential Keywords</h3>
-            <p class="features-desc">Words that drove the prediction for this category</p>
-            <div class="keyword-tags" id="keyword-tags-container">
-              <!-- Dynamically populated keywords -->
-            </div>
-          </div>
-        </div>
-      </section>
     </main>
+  </div>
 
-    <!-- Bottom Manager Section: Dataset & History Grid -->
-    <div class="manager-grid">
-      <!-- Dataset Editor -->
-      <section class="workspace-card manager-card">
-        <div class="card-header row-header">
-          <div>
-            <h2>Model Dataset Manager</h2>
-            <p>Add and view training documents stored in SQLite</p>
-          </div>
-          <button id="add-example-toggle" class="secondary-btn">+ Add Example</button>
+  <!-- Settings Modal Dialog -->
+  <div class="modal-overlay" id="api-modal" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Gemini API Credentials</h2>
+        <button id="close-modal-btn" class="close-btn">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">To enable smart AI processing and content generation, enter your Google Gemini API Key. Your key is stored securely in your browser's local storage and is only sent directly to Google APIs.</p>
+        
+        <div class="form-group">
+          <label for="gemini-key-input">Gemini API Key</label>
+          <input type="password" id="gemini-key-input" placeholder="AIzaSy..." autocomplete="off">
         </div>
-
-        <!-- Add training instance form -->
-        <form id="add-example-form" class="dataset-form" style="display: none;">
-          <div class="form-row">
-            <div class="form-group flex-1">
-              <label for="example-category">Target Category</label>
-              <select id="example-category" required>
-                <option value="Technology">Technology</option>
-                <option value="Finance">Finance</option>
-                <option value="Medical">Medical</option>
-                <option value="Legal">Legal</option>
-                <option value="Sports">Sports</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="example-text">Training Document Content</label>
-            <textarea id="example-text" placeholder="Write example sentence or text..." required></textarea>
-          </div>
-          <div class="form-actions">
-            <button type="button" id="cancel-example-btn" class="text-btn">Cancel</button>
-            <button type="submit" class="primary-btn">Save to DB & Retrain</button>
-          </div>
-        </form>
-
-        <div class="table-container" id="dataset-table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Sample Content</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="dataset-tbody">
-              <!-- Loaded dynamically -->
-            </tbody>
-          </table>
+        
+        <div class="key-status-indicator" id="key-status">
+          <span class="status-dot offline"></span>
+          <span class="status-label">No Key Set (Using Local Mock Model)</span>
         </div>
-      </section>
-
-      <!-- Classification History Logs -->
-      <section class="workspace-card manager-card">
-        <div class="card-header row-header">
-          <div>
-            <h2>Database Classification Logs</h2>
-            <p>Historic runs saved in classification_history table</p>
-          </div>
-          <button id="clear-history-btn" class="danger-btn">Clear Logs</button>
-        </div>
-
-        <div class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Predicted</th>
-                <th>Confidence</th>
-                <th>Text Snippet</th>
-              </tr>
-            </thead>
-            <tbody id="history-tbody">
-              <!-- Loaded dynamically -->
-            </tbody>
-          </table>
-        </div>
-      </section>
+      </div>
+      <div class="modal-actions">
+        <button id="clear-key-btn" class="danger-btn">Delete Key</button>
+        <button id="save-key-btn" class="primary-btn">Save Key</button>
+      </div>
     </div>
   </div>
 

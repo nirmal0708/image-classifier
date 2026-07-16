@@ -10,76 +10,71 @@ const db = new sqlite3.Database(dbPath, (err) => {
   }
 });
 
-// Default dataset to populate if the database is newly initialized
-const defaultTrainingData = [
-  // Technology
-  { text: "Artificial intelligence and machine learning models are shaping the future of software development.", category: "Technology" },
-  { text: "Cloud computing services like AWS, Google Cloud, and Azure offer scalable infrastructure.", category: "Technology" },
-  { text: "Python, JavaScript, and Rust are highly popular programming languages for developers.", category: "Technology" },
-  { text: "New updates to smartphone operating systems introduce advanced cybersecurity protocols.", category: "Technology" },
-  { text: "Quantum computing represents a major paradigm shift in processing power and cryptographic security.", category: "Technology" },
-  
-  // Finance
-  { text: "The stock market experienced high volatility ahead of the Federal Reserve interest rate announcement.", category: "Finance" },
-  { text: "Investment portfolios should be diversified across equities, bonds, and real estate assets.", category: "Finance" },
-  { text: "Cryptocurrency prices fluctuated sharply as regulatory authorities proposed new guidelines.", category: "Finance" },
-  { text: "Corporate inflation, revenues, and quarterly earning reports drive stock valuations.", category: "Finance" },
-  { text: "Commercial banks are updating their interest rates on savings accounts and mortgage loans.", category: "Finance" },
-
-  // Medical
-  { text: "Medical researchers have developed a new vaccine targeting modern variants of the virus.", category: "Medical" },
-  { text: "Cardiovascular health is heavily influenced by regular exercise, balanced nutrition, and genetics.", category: "Medical" },
-  { text: "The hospital upgraded its MRI and CT scan equipment for more precise clinical diagnoses.", category: "Medical" },
-  { text: "Doctors prescribe antibiotics specifically to treat bacterial infections, not viral illnesses.", category: "Medical" },
-  { text: "Neurological studies show promising advances in treating chronic alzheimer disease symptoms.", category: "Medical" },
-
-  // Legal
-  { text: "The supreme court issued a landmark ruling regarding digital privacy and individual rights.", category: "Legal" },
-  { text: "A legally binding contract requires mutual agreement, consideration, and competent parties.", category: "Legal" },
-  { text: "Corporate lawyers are reviewing the merger agreement for compliance with antitrust legislation.", category: "Legal" },
-  { text: "Intellectual property rights protect inventors from unauthorized copyright infringement.", category: "Legal" },
-  { text: "The defendant filed an appeal alleging procedural errors during the initial jury trial.", category: "Legal" },
-
-  // Sports
-  { text: "The star athlete signed a record-breaking contract after winning the championship tournament.", category: "Sports" },
-  { text: "The coach adjusted the team's tactical formation ahead of the international soccer match.", category: "Sports" },
-  { text: "Olympic training regimes focus on high-intensity training, recovery, and peak performance.", category: "Sports" },
-  { text: "Fans gathered in the stadium to cheer for their home basketball team during the playoffs.", category: "Sports" },
-  { text: "The tennis tournament final was delayed due to inclement weather conditions.", category: "Sports" }
+// Default knowledge base documents to seed if the database is newly initialized
+const defaultKnowledgeDocuments = [
+  {
+    title: "About DocuMind & RAG",
+    content: "DocuMind is a premium AI assistant dashboard built using Node.js, Express, and SQLite. It implements a Retrieval-Augmented Generation (RAG) pipeline. RAG is a method that enhances LLM generation by retrieving relevant context snippets from a local database before constructing the final prompt for the AI."
+  },
+  {
+    title: "How Local Retrieval Works",
+    content: "To perform semantic document retrieval without external cloud databases, this application uses a custom TF-IDF (Term Frequency-Inverse Document Frequency) and Cosine Similarity engine implemented directly in JavaScript. It tokenizes, filters stopwords, and weights term importance relative to the overall document corpus."
+  },
+  {
+    title: "System Instructions & Guidelines",
+    content: "When answering user questions, prioritize facts retrieved from the uploaded documents. If the retrieved context is relevant, reference it clearly. If the answer is not present in the retrieved documents, use general knowledge but politely specify that the information was not found in the local knowledge base."
+  },
+  {
+    title: "Supported Upload Formats",
+    content: "The DocuMind knowledge base supports raw text files (.txt), structure JSON files (.json), or comma-separated values (.csv) containing document strings. Uploaded files are segmented into paragraph-sized chunks to ensure the most specific and accurate context is retrieved during chats."
+  }
 ];
 
 function initDb() {
   return new Promise((resolve, reject) => {
     db.serialize(() => {
-      // 1. Create training_data table
+      // 1. Create knowledge_documents table
       db.run(`
-        CREATE TABLE IF NOT EXISTS training_data (
+        CREATE TABLE IF NOT EXISTS knowledge_documents (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
-          text TEXT NOT NULL,
-          category TEXT NOT NULL,
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
       `, (err) => {
         if (err) return reject(err);
       });
 
-      // 2. Create classification_history table
+      // 2. Create chat_messages table
       db.run(`
-        CREATE TABLE IF NOT EXISTS classification_history (
+        CREATE TABLE IF NOT EXISTS chat_messages (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
-          text TEXT NOT NULL,
-          predicted_category TEXT NOT NULL,
-          confidence REAL NOT NULL,
+          role TEXT NOT NULL,
+          content TEXT NOT NULL,
+          retrieved_sources TEXT,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
       `, (err) => {
         if (err) return reject(err);
       });
 
-      // Check if dataset is empty
-      db.get("SELECT COUNT(*) as count FROM training_data", (err, row) => {
+      // Check if knowledge_documents is empty to seed it
+      db.get("SELECT COUNT(*) as count FROM knowledge_documents", (err, row) => {
         if (err) return reject(err);
-        resolve();
+        
+        if (row && row.count === 0) {
+          console.log("Seeding default knowledge base documents...");
+          const stmt = db.prepare("INSERT INTO knowledge_documents (title, content) VALUES (?, ?)");
+          defaultKnowledgeDocuments.forEach(doc => {
+            stmt.run(doc.title, doc.content);
+          });
+          stmt.finalize((err) => {
+            if (err) return reject(err);
+            resolve();
+          });
+        } else {
+          resolve();
+        }
       });
     });
   });
@@ -87,58 +82,59 @@ function initDb() {
 
 // Database helper operations wrapped in promises
 const dbOps = {
-  getTrainingData: () => {
+  getDocuments: () => {
     return new Promise((resolve, reject) => {
-      db.all("SELECT * FROM training_data ORDER BY id DESC", [], (err, rows) => {
+      db.all("SELECT * FROM knowledge_documents ORDER BY id DESC", [], (err, rows) => {
         if (err) reject(err);
         else resolve(rows);
       });
     });
   },
 
-  addTrainingItem: (text, category) => {
+  addDocument: (title, content) => {
     return new Promise((resolve, reject) => {
-      db.run("INSERT INTO training_data (text, category) VALUES (?, ?)", [text, category], function(err) {
+      db.run("INSERT INTO knowledge_documents (title, content) VALUES (?, ?)", [title, content], function(err) {
         if (err) reject(err);
-        else resolve({ id: this.lastID, text, category });
+        else resolve({ id: this.lastID, title, content });
       });
     });
   },
 
-  deleteTrainingItem: (id) => {
+  deleteDocument: (id) => {
     return new Promise((resolve, reject) => {
-      db.run("DELETE FROM training_data WHERE id = ?", [id], (err) => {
+      db.run("DELETE FROM knowledge_documents WHERE id = ?", [id], (err) => {
         if (err) reject(err);
         else resolve(true);
       });
     });
   },
 
-  getHistory: () => {
+  getChatHistory: () => {
     return new Promise((resolve, reject) => {
-      db.all("SELECT * FROM classification_history ORDER BY id DESC LIMIT 50", [], (err, rows) => {
+      db.all("SELECT * FROM chat_messages ORDER BY id ASC LIMIT 100", [], (err, rows) => {
         if (err) reject(err);
         else resolve(rows);
       });
     });
   },
 
-  addHistoryItem: (text, predictedCategory, confidence) => {
+  addChatMessage: (role, content, retrievedSources = null) => {
+    const sourcesStr = retrievedSources ? JSON.stringify(retrievedSources) : null;
     return new Promise((resolve, reject) => {
       db.run(
-        "INSERT INTO classification_history (text, predicted_category, confidence) VALUES (?, ?, ?)",
-        [text, predictedCategory, confidence],
+        "INSERT INTO chat_messages (role, content, retrieved_sources) VALUES (?, ?, ?)",
+        [role, content, sourcesStr],
         function(err) {
           if (err) reject(err);
-          else resolve({ id: this.lastID, text, predictedCategory, confidence });
+          else resolve({ id: this.lastID, role, content, retrieved_sources: retrievedSources });
         }
       );
     });
   },
 
-  clearHistory: () => {
+  clearChatHistory: () => {
     return new Promise((resolve, reject) => {
-      db.run("DELETE FROM classification_history", [], (err) => {
+      db.run("DELETE FROM chat_messages", [], (err) => {
         if (err) reject(err);
         else resolve(true);
       });
