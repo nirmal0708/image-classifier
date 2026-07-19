@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit Project</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+
+        body {
+            background-color: #fbf5cd;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .card {
+            background-color: #ffffff;
+            border: 3px solid #000000;
+            border-radius: 8px;
+            padding: 32px 24px;
+            width: 100%;
+            max-width: 420px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 24px;
+        }
+
+        .title {
+            font-size: 24px;
+            font-weight: 800;
+            margin: 0;
+            line-height: 1.2;
+            color: #000;
+            max-width: 70%;
+        }
+
+        .badges {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: flex-end;
+        }
+
+        .badge {
+            background-color: #ffdf00;
+            color: #000;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 4px;
+            text-transform: capitalize;
+        }
+
+        .info-box {
+            background-color: #fdfae5;
+            padding: 12px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #000;
+            margin-bottom: 12px;
+        }
+
+        .deadline-box {
+            background-color: #ffffff;
+            border: 1px solid #e0e0e0;
+            padding: 12px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #4b5563;
+            margin-bottom: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 700;
+            color: #000;
+            margin-bottom: 8px;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper svg {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 18px;
+            height: 18px;
+            color: #000;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px 12px 12px 40px;
+            border: 2px solid #000000;
+            border-radius: 6px;
+            font-size: 15px;
+            box-sizing: border-box;
+            font-family: inherit;
+            outline: none;
+            color: #333;
+        }
+
+        .form-input::placeholder {
+            color: #9ca3af;
+        }
+
+        .form-input:focus {
+            border-color: #000;
+            box-shadow: 0 0 0 2px rgba(0,0,0,0.1);
+        }
+
+        .submit-btn {
+            background-color: #000000;
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 16px;
+            width: 100%;
+            font-size: 16px;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: background-color 0.2s;
+        }
+
+        .submit-btn:hover {
+            background-color: #333333;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div class="header-container">
+            <h1 class="title">Create an image prediction API</h1>
+            <div class="badges">
+                <span class="badge">Pending</span>
+                <span class="badge" style="background-color: #ffd000;">not submitted</span>
+            </div>
+        </div>
+
+        <div class="info-box">
+            Submit either one link. Both are not required.
+        </div>
+
+        <div class="deadline-box">
+            Suggested deadline: 28 Jul 2026 (30 days)
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">GitHub link</label>
+            <div class="input-wrapper">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                </svg>
+                <input type="text" id="github-link-input" class="form-input" placeholder="https://github.com/..." />
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Live link</label>
+            <div class="input-wrapper">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                </svg>
+                <input type="text" id="live-link-input" class="form-input" placeholder="https://..." />
+            </div>
+        </div>
+
+        <button id="submit-project-btn" class="submit-btn">Submit project</button>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const githubInput = document.getElementById('github-link-input');
+            const liveInput = document.getElementById('live-link-input');
+            const submitBtn = document.getElementById('submit-project-btn');
+            const statusBadge = document.querySelectorAll('.badge')[1];
+
+            // Pre-fill live link with the local running app link to make it convenient
+            liveInput.value = window.location.origin + '/final/index.html';
+
+            submitBtn.addEventListener('click', async () => {
+                const githubLink = githubInput.value.trim();
+                const liveLink = liveInput.value.trim();
+
+                if (!githubLink && !liveLink) {
+                    alert('Please enter at least one link (GitHub or Live) before submitting.');
+                    return;
+                }
+
+                submitBtn.disabled = true;
+                submitBtn.innerText = 'Submitting...';
+
+                try {
+                    const response = await fetch('/api/submit-project', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ githubLink, liveLink })
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        alert('Project submitted successfully! Your submission has been saved to the database.');
+                        statusBadge.innerText = 'submitted';
+                        statusBadge.style.backgroundColor = '#10b981'; // Green color for success
+                        statusBadge.style.color = '#ffffff';
+                    } else {
+                        alert('Submission failed: ' + data.error);
+                    }
+                } catch (error) {
+                    console.error('Error submitting project:', error);
+                    alert('Could not reach the backend server. Please verify the server is running.');
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.innerText = 'Submit project';
+                }
+            });
+        });
+    </script>
+</body>
+</html>

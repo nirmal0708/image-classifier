@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocuMind Vision | Premium Image Prediction API</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Background Glows -->
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-container">
+        <div class="logo-icon"></div>
+        <div class="logo-text">
+          <h1>DocuMind Vision</h1>
+          <span>Image Prediction API & Sandbox</span>
+        </div>
+      </div>
+      
+      <div class="header-actions">
+        <!-- Dashboard mode toggler -->
+        <div class="mode-toggle-group">
+          <button id="mode-cloud-btn" class="mode-btn active" title="Uses Gemini API via backend">Cloud AI Mode</button>
+          <button id="mode-local-btn" class="mode-btn" title="Uses local TensorFlow.js MobileNet inside your browser">Local Browser Mode</button>
+        </div>
+        <a href="../index.html" class="btn btn-secondary">
+          <span>💬 Text RAG Chat</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <main class="main-grid">
+      <!-- Left Column: Classifier, Results, API Docs -->
+      <section class="sidebar-panel">
+        
+        <!-- API Config Card -->
+        <div class="card">
+          <div class="card-title-row">
+            <h2>⚙️ Vision Settings</h2>
+            <span id="engine-status-pill" class="alert-pill offline">Offline Sandbox</span>
+          </div>
+          <p class="card-desc">
+            Toggle between modes in the header. Cloud AI Mode uses Gemini 1.5 Flash on the server. Local Browser Mode runs the MobileNet ML model entirely client-side.
+          </p>
+          
+          <!-- Optional API Key Input for Cloud Mode -->
+          <div class="api-key-panel" id="gemini-key-panel">
+            <label for="vision-api-key">Gemini Key:</label>
+            <input type="password" id="vision-api-key" class="form-input" placeholder="AIzaSy... (uses chatbot key if saved)">
+          </div>
+        </div>
+
+        <!-- Classifier Upload Card -->
+        <div class="card">
+          <h2>🖼️ Image Input</h2>
+          <p class="card-desc">Drag and drop any image file here, browse your files, or enter an image URL below to analyze it.</p>
+          
+          <!-- Drop Zone -->
+          <div class="dropzone" id="image-dropzone">
+            <input type="file" id="image-file-input" accept="image/*" style="display: none;">
+            <div class="dropzone-icon">📁</div>
+            <div class="dropzone-text">Drag & drop image here or <span>Browse files</span></div>
+            <div class="dropzone-hint">Supports JPEG, PNG, WEBP, GIF</div>
+          </div>
+
+          <!-- URL Input Toggler -->
+          <div class="url-input-container">
+            <input type="text" id="image-url-input" class="form-input" placeholder="Or enter image URL (https://...)" autocomplete="off">
+            <button id="load-url-btn" class="btn btn-secondary">Load</button>
+          </div>
+
+          <button id="predict-btn" class="btn btn-primary" disabled>
+            <span>Analyze Image</span>
+          </button>
+        </div>
+
+        <!-- Prediction Results Card -->
+        <div class="card" id="results-card" style="display: none;">
+          <div class="card-title-row">
+            <h2>📊 Prediction Results</h2>
+            <span id="results-source-badge" class="alert-pill">Cloud AI</span>
+          </div>
+          
+          <div class="preview-container">
+            <div class="image-preview-wrapper">
+              <img id="preview-img" src="" alt="Preview image to analyze">
+            </div>
+            
+            <div class="results-box">
+              <div class="result-meta">
+                <div class="meta-item">⏱️ Latency: <span class="meta-highlight" id="latency-time">0 ms</span></div>
+                <div class="meta-item">🏷️ Type: <span class="meta-highlight" id="image-mime-type">image/jpeg</span></div>
+              </div>
+
+              <!-- Prediction Probabilities List -->
+              <div class="predictions-list" id="predictions-bars">
+                <!-- Dynamically populated chart items -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive API Documentation Card -->
+        <div class="card">
+          <h2>💻 API Reference & Playground</h2>
+          <p class="card-desc">You can query the prediction API directly from command line or any HTTP client.</p>
+          
+          <div class="api-doc-box">
+            <div class="code-block-wrapper">
+              <div class="code-header">
+                <span class="code-lang">POST /api/predict</span>
+                <button class="copy-btn" id="copy-curl-btn">Copy cURL</button>
+              </div>
+              <code id="curl-code-snippet">curl -X POST http://localhost:3000/api/predict \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_GEMINI_KEY" \
+  -d '{
+    "name": "my-photo.jpg",
+    "image": "data:image/jpeg;base64,/9j/4AAQSkZJRg..."
+  }'</code>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Right Column: Logs, History -->
+      <section class="sidebar-panel">
+        
+        <!-- Logs Card -->
+        <div class="card scroll-card">
+          <div class="card-title-row">
+            <h2>📜 Prediction Logs</h2>
+            <button id="clear-logs-btn" class="btn btn-danger-sm">Clear History</button>
+          </div>
+          <p class="card-desc">Historical record of image classifications processed by this API, stored in SQLite database.</p>
+          
+          <div class="history-list" id="history-list-container">
+            <!-- Dynamically populated predictions list -->
+            <div class="placeholder-text">No previous predictions recorded yet.</div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <!-- TensorFlow JS & MobileNet CDNs for client-side browser mode -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet"></script>
+  <!-- Main Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>

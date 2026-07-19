@@ -89,7 +89,202 @@ app.post('/api/chat/clear', async (req, res) => {
   }
 });
 
-// 6. Main Chat RAG Endpoint
+// 6. Submit project
+app.post('/api/submit-project', async (req, res) => {
+  const { githubLink, liveLink } = req.body;
+  if (!githubLink && !liveLink) {
+    return res.status(400).json({ success: false, error: 'At least one link (GitHub or Live) is required.' });
+  }
+  try {
+    const submission = await dbOps.addProjectSubmission(githubLink, liveLink);
+    res.json({ success: true, submission, message: 'Project submitted successfully.' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Helper: Parse base64 data string
+function parseBase64Image(dataString) {
+  const matches = dataString.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+  if (!matches || matches.length !== 3) {
+    return null;
+  }
+  return {
+    mimeType: matches[1],
+    base64Data: matches[2]
+  };
+}
+
+// Helper: Generate realistic deterministic mock prediction based on filename
+function generateMockImagePrediction(fileName) {
+  const lower = (fileName || '').toLowerCase();
+  if (lower.includes('cat') || lower.includes('kitten') || lower.includes('feline')) {
+    return [
+      { className: 'Tabby Cat', probability: 0.78 },
+      { className: 'Egyptian Mau', probability: 0.15 },
+      { className: 'Domestic Shorthair', probability: 0.07 }
+    ];
+  }
+  if (lower.includes('dog') || lower.includes('puppy') || lower.includes('canine')) {
+    return [
+      { className: 'Golden Retriever', probability: 0.82 },
+      { className: 'Labrador Retriever', probability: 0.12 },
+      { className: 'Border Collie', probability: 0.06 }
+    ];
+  }
+  if (lower.includes('car') || lower.includes('auto') || lower.includes('vehicle') || lower.includes('truck')) {
+    return [
+      { className: 'Sports Car', probability: 0.65 },
+      { className: 'Sedan', probability: 0.25 },
+      { className: 'Coupe', probability: 0.10 }
+    ];
+  }
+  if (lower.includes('food') || lower.includes('dish') || lower.includes('meal') || lower.includes('pizza') || lower.includes('burger')) {
+    return [
+      { className: 'Pizza', probability: 0.70 },
+      { className: 'Italian Food', probability: 0.20 },
+      { className: 'Fast Food', probability: 0.10 }
+    ];
+  }
+  if (lower.includes('flower') || lower.includes('plant') || lower.includes('tree') || lower.includes('garden')) {
+    return [
+      { className: 'Rose Flower', probability: 0.60 },
+      { className: 'Garden Plant', probability: 0.30 },
+      { className: 'Petal', probability: 0.10 }
+    ];
+  }
+  // Generic fallback classes based on hash of filename
+  const hash = (fileName || 'image').split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  const categories = [
+    ['Landscape / Mountains', 'Nature / Outdoors', 'Horizon'],
+    ['Office / Workspace', 'Laptop / Computer', 'Technology'],
+    ['Abstract / Creative Art', 'Glow / Geometric', 'Gradient Pattern'],
+    ['Portrait / Human Face', 'Person / Clothes', 'Indoor Setting'],
+    ['City Street / Buildings', 'Architecture', 'Urban Traffic']
+  ];
+  const selected = categories[hash % categories.length];
+  return [
+    { className: selected[0], probability: 0.68 },
+    { className: selected[1], probability: 0.22 },
+    { className: selected[2], probability: 0.10 }
+  ];
+}
+
+// 7. Image Prediction API Endpoint
+app.post('/api/predict', async (req, res) => {
+  const { image, name } = req.body;
+  const apiKey = req.body.apiKey || req.headers['x-api-key'];
+
+  if (!image) {
+    return res.status(400).json({ success: false, error: 'Base64 image data is required.' });
+  }
+
+  const startTime = Date.now();
+  const imageName = name || 'upload_' + Date.now() + '.jpg';
+
+  const parsed = parseBase64Image(image);
+  if (!parsed) {
+    return res.status(400).json({ success: false, error: 'Invalid Base64 data URL format.' });
+  }
+
+  try {
+    let predictions = [];
+    let isMock = true;
+
+    if (apiKey && apiKey.trim() !== '') {
+      // Online mode using Gemini API
+      try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: parsed.mimeType,
+                      data: parsed.base64Data
+                    }
+                  },
+                  {
+                    text: "Classify this image. Return a JSON array containing the top 3 predictions. Each prediction must be an object with 'className' (string) and 'probability' (float between 0 and 1, where the sum of probabilities is 1.0). Return ONLY the raw JSON array inside a code block or as plain text. Do not include any other conversational text or markdown wrapper other than standard JSON. Example: [{\"className\": \"golden retriever\", \"probability\": 0.85}, {\"className\": \"labrador retriever\", \"probability\": 0.12}, {\"className\": \"tennis ball\", \"probability\": 0.03}]"
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.2,
+              maxOutputTokens: 200
+            }
+          })
+        });
+
+        const data = await response.json();
+        if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts[0]) {
+          const rawText = data.candidates[0].content.parts[0].text.trim();
+          // Strip any markdown code fence blocks if returned
+          const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+          predictions = JSON.parse(cleanJson);
+          isMock = false;
+        } else if (data.error) {
+          throw new Error(data.error.message || 'Gemini API Error');
+        } else {
+          throw new Error('Unexpected API response structure from Gemini.');
+        }
+      } catch (apiErr) {
+        console.error('Gemini prediction failed, falling back to mock:', apiErr.message);
+        predictions = generateMockImagePrediction(imageName);
+      }
+    } else {
+      // Offline mock prediction
+      predictions = generateMockImagePrediction(imageName);
+    }
+
+    const latencyMs = Date.now() - startTime;
+
+    // Log in database
+    await dbOps.addPredictionLog(imageName, predictions, latencyMs);
+
+    res.json({
+      success: true,
+      imageName,
+      predictions,
+      latencyMs,
+      isMock,
+      timestamp: new Date().toISOString()
+    });
+
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 8. Get Prediction History Logs
+app.get('/api/predictions', async (req, res) => {
+  try {
+    const rawLogs = await dbOps.getPredictionLogs();
+    const logs = rawLogs.map(log => ({
+      ...log,
+      predictions: JSON.parse(log.predictions)
+    }));
+    res.json({ success: true, history: logs });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 9. Clear Prediction History Logs
+app.post('/api/predictions/clear', async (req, res) => {
+  try {
+    await dbOps.clearPredictionLogs();
+    res.json({ success: true, message: 'Prediction history logs cleared.' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 7. Main Chat RAG Endpoint
 app.post('/api/chat', async (req, res) => {
   const { message, apiKey } = req.body;
   if (!message || message.trim() === '') {

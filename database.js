@@ -58,6 +58,31 @@ function initDb() {
         if (err) return reject(err);
       });
 
+      // 3. Create project_submissions table
+      db.run(`
+        CREATE TABLE IF NOT EXISTS project_submissions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          github_link TEXT,
+          live_link TEXT,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+      `, (err) => {
+        if (err) return reject(err);
+      });
+
+      // 4. Create prediction_history table
+      db.run(`
+        CREATE TABLE IF NOT EXISTS prediction_history (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          image_name TEXT,
+          predictions TEXT,
+          latency_ms INTEGER,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+      `, (err) => {
+        if (err) return reject(err);
+      });
+
       // Check if knowledge_documents is empty to seed it
       db.get("SELECT COUNT(*) as count FROM knowledge_documents", (err, row) => {
         if (err) return reject(err);
@@ -135,6 +160,51 @@ const dbOps = {
   clearChatHistory: () => {
     return new Promise((resolve, reject) => {
       db.run("DELETE FROM chat_messages", [], (err) => {
+        if (err) reject(err);
+        else resolve(true);
+      });
+    });
+  },
+
+  addProjectSubmission: (githubLink, liveLink) => {
+    return new Promise((resolve, reject) => {
+      db.run(
+        "INSERT INTO project_submissions (github_link, live_link) VALUES (?, ?)",
+        [githubLink, liveLink],
+        function(err) {
+          if (err) reject(err);
+          else resolve({ id: this.lastID, githubLink, liveLink });
+        }
+      );
+    });
+  },
+
+  addPredictionLog: (imageName, predictions, latencyMs) => {
+    const predictionsStr = JSON.stringify(predictions);
+    return new Promise((resolve, reject) => {
+      db.run(
+        "INSERT INTO prediction_history (image_name, predictions, latency_ms) VALUES (?, ?, ?)",
+        [imageName, predictionsStr, latencyMs],
+        function(err) {
+          if (err) reject(err);
+          else resolve({ id: this.lastID, imageName, predictions, latencyMs });
+        }
+      );
+    });
+  },
+
+  getPredictionLogs: () => {
+    return new Promise((resolve, reject) => {
+      db.all("SELECT * FROM prediction_history ORDER BY id DESC LIMIT 50", [], (err, rows) => {
+        if (err) reject(err);
+        else resolve(rows);
+      });
+    });
+  },
+
+  clearPredictionLogs: () => {
+    return new Promise((resolve, reject) => {
+      db.run("DELETE FROM prediction_history", [], (err) => {
         if (err) reject(err);
         else resolve(true);
       });
